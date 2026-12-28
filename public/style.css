@@ -397,19 +397,18 @@ main{max-width:1600px;padding:20px 32px}
   .demo-reply{padding:5px 9px}
 }
 
-/* Keep the message itself as a compact dashed outline on every screen. */
-.messages{gap:12px;padding-bottom:28px}
+/* Keep messages as unboxed text in the conversation. */
+.messages{gap:14px;padding-bottom:28px}
 .bubble,.bubble.in,.bubble.out{
   width:fit-content;
   height:auto;
   min-width:0;
   max-width:min(72%,420px);
-  padding:8px 12px 6px;
-  border:1px dashed #aeb6bd;
-  border-radius:17px;
+  padding:3px 0;
+  border:0;
+  border-radius:0;
   box-shadow:none;
   background:transparent;
-  cursor:pointer;
 }
 .bubble .message-body{display:block;width:fit-content;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble .message-meta{margin-top:3px;color:#899198;font-size:9px}
@@ -418,4 +417,4 @@ main{max-width:1600px;padding:20px 32px}
 .credits-nav{min-height:38px;padding:10px;font-size:12px;font-weight:700}
 .credits-nav.credits-low{background:#fff1df;color:#8a4d00;box-shadow:inset 0 0 0 1px #f0c982}
 .privacy-intro{padding:10px 12px;border-left:3px solid var(--green);background:#f4faf6;color:#4c5c55;font-size:11px;line-height:1.55}
-@media(max-width:720px){.bubble,.bubble.in,.bubble.out{max-width:min(82%,300px);padding:7px 10px 5px}.messages{gap:10px}}
+@media(max-width:720px){.bubble,.bubble.in,.bubble.out{max-width:min(82%,300px);padding:3px 0}.messages{gap:12px}}
