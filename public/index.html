@@ -57,8 +57,9 @@
           <div id="registerScrollHint" class="register-scroll-hint" aria-hidden="true"><span>☟</span> More fields below — scroll down</div>
           <p class="hint">New accounts receive 2 SMS credits. Verify your email to unlock 10 free SMS credits for the term.</p>
           <p class="warning-text"><b>Account fairness:</b> Creating extra accounts to obtain additional free SMS may result in review or restrictions. Shared school networks or guardian numbers are not automatic proof of abuse.</p>
-          <details class="terms-preview">
-            <summary>Terms, privacy and safety</summary>
+          <p class="privacy-intro"><b>Privacy and terms:</b> Your account and messages are used to provide this service. Authorized administrators may review message information for support and safety. The full details are below.</p>
+          <details class="terms-preview" open>
+            <summary>Full terms, privacy and safety details</summary>
             <p>Use one student account only. Creating extra accounts, changing identity details to bypass free SMS limits, or using another student's account is prohibited. Repeated or unusually high SMS sending may be rate-limited and reviewed. We may review objective signals such as repeated registrations from the same network, repeated matching name/school/class details, guardian numbers shared across accounts, rapid guardian-contact changes, and unusually high message volume. These are signals for human review, not proof of abuse; shared networks and guardian numbers can be normal for schools and families. We do not treat a delayed or missing reply as suspicious.</p>
             <p>Students may ask someone to purchase a plan for their username. The purchased credits belong to the named student only after an administrator verifies the payment; never share account passwords. Payment instructions are shown only after the administrator configures the verified mobile-money recipient. Never enter or share a payment PIN or one-time code in this app.</p>
             <p>A free account can message up to 3 guardian numbers; more require a paid plan. Do not send harmful, threatening, unlawful or unwanted messages. School and class information is used for account support and abuse review. Message contents are stored to provide conversation history and may be reviewed by an authorized administrator when support or safety requires it. Email verification confirms access to an email address, not identity. Guardian numbers are not independently phone-verified; only add numbers you have permission to contact.</p>
@@ -73,13 +74,13 @@
     <section id="studentView" class="workspace hidden">
       <aside class="sidebar">
       <div class="side-head">
-          <button id="sideProfileBtn" class="side-profile profile-shortcut" type="button" aria-label="Open account settings"><div class="avatar" id="sideAvatar">S</div><div><b id="sideName">Student</b><small id="creditLabel">Credits</small></div></button>
+          <button id="sideProfileBtn" class="side-profile profile-shortcut" type="button" aria-label="View or edit your profile"><div class="avatar" id="sideAvatar">S</div><div><b id="sideName">Student</b><small id="creditLabel">Credits</small><small class="profile-action-label">View / edit profile</small></div></button>
           <button id="addContactBtn" class="round" type="button" title="Add parent or guardian" aria-label="Add parent or guardian">+</button>
         </div>
         <nav class="student-nav" aria-label="Student navigation">
           <button class="nav-link active" data-nav="chats" type="button">Chats</button>
           <button class="nav-link" data-nav="contacts" type="button">Contacts</button>
-          <button class="nav-link" data-nav="credits" type="button">Get SMS credits</button>
+          <button id="getCreditsNav" class="nav-link credits-nav" data-nav="credits" type="button">Get SMS credits</button>
           <button class="nav-link" data-nav="payments" type="button">Payment history</button>
           <button class="nav-link" data-nav="settings" type="button">Account settings</button>
           <button class="nav-link" data-nav="help" type="button">Help</button>

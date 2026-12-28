@@ -294,6 +294,10 @@ function updateCredits() {
   $('#freeCount').textContent = me.freeRemaining;
   $('#paidCount').textContent = me.paidCredits;
   $('#totalCount').textContent = me.totalCredits;
+  const low = me.totalCredits <= 3;
+  const creditLink = $('#getCreditsNav');
+  creditLink.classList.toggle('credits-low', low);
+  creditLink.textContent = low ? `Get SMS credits · ${me.totalCredits} left` : 'Get SMS credits';
 }
 
 async function refreshMe() {
@@ -535,7 +539,7 @@ async function loadMessages() {
             <span class="message-status-icon" aria-hidden="true">${messageStatusIcon(message.status)}</span>
           </span>` : ''}
         </div>
-        <div class="bubble-actions">
+        <div class="bubble-actions hidden">
           <button type="button" data-forward="${message.id}">Forward</button>
           ${message.status === 'failed' ? `<button type="button" data-retry="${message.id}">Retry</button>` : ''}
           <button type="button" data-delete="${message.id}" aria-label="Remove message from this chat">Delete</button>
@@ -616,6 +620,13 @@ $('#messages').addEventListener('click', async event => {
   const forward = event.target.closest('[data-forward]');
   const remove = event.target.closest('[data-delete]');
   const retry = event.target.closest('[data-retry]');
+  const bubble = event.target.closest('.bubble');
+  if (bubble && !forward && !remove && !retry) {
+    const messageId = bubble.dataset.messageId;
+    const failed = bubble.dataset.status === 'failed';
+    modal(`<h2 id="modalTitle">Message options</h2><p class="hint">${esc(bubble.dataset.body)}</p><button class="outline wide" type="button" data-message-action="forward" data-message-id="${messageId}">Forward message</button>${failed ? `<button class="outline wide" type="button" data-message-action="retry" data-message-id="${messageId}">Retry sending</button>` : ''}<button class="outline wide danger-button" type="button" data-message-action="delete" data-message-id="${messageId}">Remove message</button>`);
+    return;
+  }
   if (forward) {
     const message = forward.closest('.bubble');
     modal(`<h2 id="modalTitle">Forward message</h2><p class="hint">Choose a contact. The text will be placed in the composer for you to review before sending.</p><div class="forward-contacts">${contacts.map(contact => `<button type="button" class="outline wide" data-forward-contact="${contact.id}">${esc(contact.name)} · ${esc(contact.phone)}</button>`).join('') || '<p class="hint">Add a contact first.</p>'}</div>`);
@@ -660,6 +671,15 @@ $('#messages').addEventListener('click', async event => {
 });
 
 $('#modalContent').addEventListener('click', async event => {
+  const messageAction = event.target.closest('[data-message-action]');
+  if (messageAction) {
+    const message = document.querySelector(`.bubble[data-message-id="${Number(messageAction.dataset.messageId)}"]`);
+    const action = messageAction.dataset.messageAction;
+    const original = message?.querySelector(`[data-${action}="${Number(messageAction.dataset.messageId)}"]`);
+    $('#modal').classList.add('hidden');
+    original?.click();
+    return;
+  }
   const forward = event.target.closest('[data-forward-contact]');
   if (forward) {
     const body = $('#modalContent').dataset.forwardBody || '';
