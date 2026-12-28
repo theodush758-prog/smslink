@@ -166,32 +166,6 @@ h3{font:700 16px Manrope}
   .modal-card{padding:22px 18px;max-height:94dvh}
 }
 
-/* Quiet, content-sized chat bubbles */
-.messages{gap:12px;padding-bottom:28px}
-.bubble{
-  position:relative;
-  flex:0 0 auto;
-  width:fit-content;
-  height:auto;
-  min-width:0;
-  max-width:min(72%,420px);
-  padding:8px 12px 6px;
-  border:0;
-  border-radius:17px;
-  box-shadow:0 1px 2px #17212b12;
-  background:#fff;
-  cursor:pointer;
-}
-.bubble.in{background:#fff}
-.bubble.out{background:#f0f1f3}
-.bubble .message-body{display:block;width:fit-content;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-.bubble .message-meta{margin-top:3px;color:#899198;font-size:9px}
-.bubble-actions.hidden{display:none!important}
-.profile-action-label{color:var(--green-dark)!important;font-weight:700}
-.credits-nav{min-height:38px;padding:10px;font-size:12px;font-weight:700}
-.credits-nav.credits-low{background:#fff1df;color:#8a4d00;box-shadow:inset 0 0 0 1px #f0c982}
-.privacy-intro{padding:10px 12px;border-left:3px solid var(--green);background:#f4faf6;color:#4c5c55;font-size:11px;line-height:1.55}
-@media(max-width:720px){.bubble{max-width:min(82%,300px);padding:7px 10px 5px}.messages{gap:10px}}
 @media(max-width:380px){
   .metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .plan-form{grid-template-columns:1fr}
@@ -422,3 +396,26 @@ main{max-width:1600px;padding:20px 32px}
   .composer .primary{min-height:40px;max-width:none;padding:0 11px}
   .demo-reply{padding:5px 9px}
 }
+
+/* Keep the message itself as a compact dashed outline on every screen. */
+.messages{gap:12px;padding-bottom:28px}
+.bubble,.bubble.in,.bubble.out{
+  width:fit-content;
+  height:auto;
+  min-width:0;
+  max-width:min(72%,420px);
+  padding:8px 12px 6px;
+  border:1px dashed #aeb6bd;
+  border-radius:17px;
+  box-shadow:none;
+  background:transparent;
+  cursor:pointer;
+}
+.bubble .message-body{display:block;width:fit-content;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble .message-meta{margin-top:3px;color:#899198;font-size:9px}
+.bubble-actions.hidden{display:none!important}
+.profile-action-label{color:var(--green-dark)!important;font-weight:700}
+.credits-nav{min-height:38px;padding:10px;font-size:12px;font-weight:700}
+.credits-nav.credits-low{background:#fff1df;color:#8a4d00;box-shadow:inset 0 0 0 1px #f0c982}
+.privacy-intro{padding:10px 12px;border-left:3px solid var(--green);background:#f4faf6;color:#4c5c55;font-size:11px;line-height:1.55}
+@media(max-width:720px){.bubble,.bubble.in,.bubble.out{max-width:min(82%,300px);padding:7px 10px 5px}.messages{gap:10px}}
