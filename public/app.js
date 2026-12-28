@@ -827,7 +827,7 @@ function openCredits(reason = '') {
   const content = `<h2 id="modalTitle">Get SMS credits</h2>${reason ? `<p class="warning-text">${esc(reason)} Choose a paid plan below, or share your username with someone who can sponsor it.</p><p class="hint">Your message stays in the composer. After the administrator verifies the payment and adds credits, return and press Send again.</p>` : ''}<p class="hint">One SMS segment consumes one credit. Incoming replies are free. Payments are verified manually; never send a PIN or one-time code.</p><p class="hint">Need help paying? Share your username <b>@${esc(me.username)}</b> with someone you trust. At checkout they can buy a plan for your username without using your account or password.</p><div id="planChoices" class="plan-choices"><p class="hint">Loading plans...</p></div><p class="hint">The free plan includes 3 guardian numbers. Paid plans increase this limit.</p>`;
   modal(content);
   api('/api/plans').then(plans => {
-    $('#planChoices').innerHTML = plans.map(plan => `<article class="plan-option"><div><b>${esc(plan.name)}</b><small>${plan.sms_credits} SMS credits · up to ${plan.contact_limit} guardian numbers · ${plan.term_days} days</small><strong>${Number(plan.price_rwf).toLocaleString()} RWF</strong></div><button class="primary" type="button" data-plan-id="${plan.id}">Choose plan</button></article>`).join('') || '<p class="hint">No paid plans are available yet. Ask the administrator.</p>';
+    $('#planChoices').innerHTML = plans.map(plan => `<article class="plan-option"><div><b>${esc(plan.name)}</b><small>${plan.sms_credits} SMS credits · up to ${plan.contact_limit} guardian numbers · ${plan.term_days} days</small><strong>${Number(plan.price_rwf).toLocaleString()} RWF</strong></div><button class="primary" type="button" data-purchase-plan-id="${plan.id}">Choose plan</button></article>`).join('') || '<p class="hint">No paid plans are available yet. Ask the administrator.</p>';
   }).catch(error => { $('#planChoices').textContent = error.message; });
 }
 
@@ -909,10 +909,10 @@ $('#sideProfileBtn').addEventListener('click', openProfileModal);
 $('#balanceShortcut').addEventListener('click', () => openCredits());
 
 $('#modalContent').addEventListener('click', async event => {
-  const plan = event.target.closest('[data-plan-id]');
+  const plan = event.target.closest('[data-purchase-plan-id]');
   if (plan) {
     try {
-      await withButton(plan, 'Opening payment steps...', async () => openPaymentForm(plan.dataset.planId));
+      await withButton(plan, 'Opening payment steps...', async () => openPaymentForm(plan.dataset.purchasePlanId));
     } catch (error) { toast(error.message); }
     return;
   }
