@@ -291,6 +291,20 @@ CREATE TABLE IF NOT EXISTS feedback (
  reviewed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS feedback_status_created_idx ON feedback(status,created_at DESC);
+CREATE TABLE IF NOT EXISTS announcements (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ created_by INTEGER NOT NULL REFERENCES users(id),
+ title TEXT NOT NULL,
+ message TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS announcement_recipients (
+ announcement_id INTEGER NOT NULL REFERENCES announcements(id) ON DELETE CASCADE,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ read_at TEXT,
+ PRIMARY KEY(announcement_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS announcement_recipients_user_idx ON announcement_recipients(user_id,read_at);
 `)));
 // Safe migrations for databases created by earlier project versions.
 const columns = (await (db.prepare('PRAGMA table_info(users)').all())).map(c => c.name);

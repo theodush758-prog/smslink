@@ -16,7 +16,7 @@
   <title>SMS Link | Student-to-Family SMS Messaging</title>
   <link rel="icon" type="image/png" href="/sms-link-logo.png">
   <link rel="apple-touch-icon" href="/sms-link-logo.png">
-  <link rel="stylesheet" href="/style.css?v=20261229.7">
+  <link rel="stylesheet" href="/style.css?v=20261229.10">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -73,7 +73,7 @@
         <form id="loginForm">
           <h2>Welcome back</h2>
           <label>Email or username<input name="email" type="text" required autocomplete="username"></label>
-          <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+          <label>Password<span class="password-field"><input name="password" type="password" required autocomplete="current-password"><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></span></label>
           <button class="primary wide" type="submit">Sign in</button>
           <button type="button" id="forgotPasswordBtn" class="link-button">Forgot password?</button>
         </form>
@@ -86,17 +86,11 @@
           <label>Password (at least 3 characters)<span class="password-field"><input name="password" type="password" required minlength="3" autocomplete="new-password"><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></span></label>
           <label>Confirm password<span class="password-field"><input name="confirmPassword" type="password" required minlength="3" autocomplete="new-password"><button class="password-toggle" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></span></label>
           <p id="registerError" class="error form-error" role="alert" aria-live="polite"></p>
-          <div id="registerScrollHint" class="register-scroll-hint" aria-hidden="true"><span class="scroll-hand">👇</span><span>Scroll down for more fields</span></div>
+          <div id="registerScrollHint" class="register-scroll-hint" role="status" aria-live="polite"><span class="scroll-hand" aria-hidden="true">👇</span><span>Scroll down for more fields</span></div>
           <p class="hint">New accounts receive 2 SMS credits. Verify your email to unlock 10 free SMS credits for the term.</p>
           <p class="warning-text"><b>Account fairness:</b> Creating extra accounts to obtain additional free SMS may result in review or restrictions. Shared school networks or guardian numbers are not automatic proof of abuse.</p>
-          <p class="privacy-intro"><b>Privacy and terms:</b> Your account and messages are used to provide this service. Authorized administrators may review message information for support and safety. The full details are below.</p>
-          <details class="terms-preview" open>
-            <summary>Full terms, privacy and safety details</summary>
-            <p>Use one student account only. Creating extra accounts, changing identity details to bypass free SMS limits, or using another student's account is prohibited. Repeated or unusually high SMS sending may be rate-limited and reviewed. We may review objective signals such as repeated registrations from the same network, repeated matching name/school/class details, guardian numbers shared across accounts, rapid guardian-contact changes, and unusually high message volume. These are signals for human review, not proof of abuse; shared networks and guardian numbers can be normal for schools and families. We do not treat a delayed or missing reply as suspicious.</p>
-            <p>Students may ask someone to purchase a plan for their username. The purchased credits belong to the named student only after an administrator verifies the payment; never share account passwords. Payment instructions are shown only after the administrator configures the verified mobile-money recipient. Never enter or share a payment PIN or one-time code in this app.</p>
-            <p>A free account can message up to 3 guardian numbers; more require a paid plan. Do not send harmful, threatening, unlawful or unwanted messages. School and class information is used for account support and abuse review. Message contents are stored to provide conversation history and may be reviewed by an authorized administrator when support or safety requires it. Email verification confirms access to an email address, not identity. Guardian numbers are not independently phone-verified; only add numbers you have permission to contact.</p>
-          </details>
-          <label class="check-label"><input name="termsAccepted" type="checkbox" required> I accept the terms and privacy information above.</label>
+          <p class="privacy-intro"><b>Privacy and terms:</b> Your account and messages are used to provide this service. Authorized administrators may review message information for support and safety. You will review the full terms and privacy information after creating your account.</p>
+          <p class="hint terms-after-signup">Terms and privacy information will appear for review after you create your account.</p>
           <button class="primary wide" type="submit">Create account</button>
         </form>
         <p id="authError" class="error" role="alert"></p>
@@ -117,6 +111,7 @@
         <div class="rail-promo"><img src="/sms-link-logo.png" alt=""><b>SMS Link</b><p>A better way to communicate with your family.</p><span class="promo-wave"></span></div>
       </aside>
       <div class="dashboard-main">
+        <div id="announcementList" class="announcement-list hidden" aria-live="polite"></div>
         <div class="dashboard-summary">
           <article class="summary-card credit-summary"><div class="summary-icon">▤</div><div><span>SMS Credits</span><strong id="summaryCredits">0</strong><small>Available</small></div></article>
           <article class="summary-card contact-summary"><div class="summary-icon">▰</div><div><span>Conversations</span><strong id="summaryContacts">0</strong><small>Family contacts</small></div></article>
@@ -186,6 +181,7 @@
       <div class="admin-title"><div><span class="eyebrow">CONTROL CENTRE</span><h1>Administrator dashboard</h1></div><span id="adminMode" class="mode hidden" aria-hidden="true"></span></div>
       <div id="adminGatewayAlert" class="admin-alert hidden" role="status"></div>
       <div id="adminMetrics" class="metrics-grid"></div>
+      <div class="admin-card announcement-admin-card"><h3>Student alerts</h3><p>Send an in-app alert to every active student, one student, or a selected group.</p><form id="announcementForm" class="announcement-form"><label>Alert title<input name="title" required minlength="3" maxlength="100" placeholder="Important update"></label><label>Alert message<textarea name="message" required minlength="5" maxlength="1500" rows="3" placeholder="Write the message students will see"></textarea></label><label>Audience<select id="announcementAudience" name="audience"><option value="all">All active students</option><option value="one">One student</option><option value="group">Selected group</option></select></label><div id="announcementRecipientsWrap" class="announcement-recipients-wrap hidden"><span class="announcement-recipient-label">Select student(s)</span><input id="announcementTargetSearch" type="search" placeholder="Find students by name, username, school, or class"><div id="announcementRecipients" class="announcement-recipients" aria-describedby="announcementAudienceHelp"></div></div><small id="announcementAudienceHelp" class="hint">All active student accounts will receive this alert.</small><p id="announcementResult" class="form-error" role="status" aria-live="polite"></p><button class="primary" type="submit">Send alert</button></form></div>
       <div class="admin-grid">
         <div class="admin-card"><h3>Students</h3><label>Search students<input id="adminSearch" type="search" placeholder="Name, email or username"></label><div id="adminUsers"></div></div>
         <div class="admin-card"><h3>Payment requests</h3><p id="adminPaymentConfig" role="status"></p><div id="adminPayments"></div></div>

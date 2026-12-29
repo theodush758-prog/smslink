@@ -11,6 +11,7 @@ let sendSignature = '';
 let sendRequestKey = '';
 let adminSearchTimer = null;
 let lastRegisterField = null;
+let announcementTargetsLoaded = false;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -230,6 +231,9 @@ async function boot() {
       socket.on('inbound-review', () => {
         if (me?.role === 'admin') loadAdmin().catch(error => console.error('Admin refresh failed:', error.message));
       });
+      socket.on('announcement', () => {
+        if (me?.role === 'student') loadAnnouncements().catch(error => console.error('Alert refresh failed:', error.message));
+      });
     }
 
     if (me.role === 'admin') {
@@ -244,6 +248,7 @@ async function boot() {
     updateCredits();
     updateEmailPanel();
     await loadContacts();
+    await loadAnnouncements();
     startLiveUpdates(health.mode);
     if (!me.termsAccepted) openTermsModal();
   } catch (error) {
@@ -258,7 +263,10 @@ function startLiveUpdates(mode) {
     try {
       const health = await api('/api/health');
       updateGatewayBadge(health.gatewayStatus, mode);
-      if (me?.role !== 'admin') await loadContacts({notifyNew:true});
+      if (me?.role !== 'admin') {
+        await loadContacts({notifyNew:true});
+        await loadAnnouncements();
+      }
       if (activeContact && isChatVisible()) await loadMessages();
       if (me?.role === 'admin') await loadAdmin();
     } catch (error) {
@@ -410,6 +418,23 @@ function openTermsModal() {
   });
 }
 
+async function loadAnnouncements() {
+  const items = await api('/api/announcements');
+  const list = $('#announcementList');
+  list.classList.toggle('hidden', items.length === 0);
+  list.innerHTML = items.map(item => `<article class="user-announcement" role="status"><div><b>${esc(item.title)}</b><p>${esc(item.message)}</p><small>${formatDate(item.created_at)}</small></div><button class="announcement-dismiss" type="button" data-dismiss-announcement="${item.id}" aria-label="Dismiss alert">×</button></article>`).join('');
+}
+
+$('#announcementList').addEventListener('click', async event => {
+  const button = event.target.closest('[data-dismiss-announcement]');
+  if (!button) return;
+  try {
+    await api(`/api/announcements/${button.dataset.dismissAnnouncement}/read`, { method: 'PATCH', body: JSON.stringify({}) });
+    button.closest('.user-announcement').remove();
+    if (!$('#announcementList').children.length) $('#announcementList').classList.add('hidden');
+  } catch (error) { toast(error.message); }
+});
+
 async function loadContacts({ notifyNew = false } = {}) {
   const previousUnread = new Map(contacts.map(contact => [contact.id, Number(contact.unread_count) || 0]));
   contacts = await api('/api/contacts');
@@ -535,21 +560,22 @@ async function loadMessages() {
   $('#messages').innerHTML = list.map(message => {
     const outgoing = message.direction === 'out';
     return `
-      <div class="bubble ${outgoing ? 'out' : 'in'}" data-message-id="${message.id}" data-status="${esc(message.status)}" data-body="${esc(message.body)}">
-        <span class="message-body">${esc(message.body)}</span>
-        ${message.last_error ? `<span class="message-error">${esc(message.last_error)}</span>` : ''}
-        <div class="message-meta">
-          <time>${formatMessageTime(message.created_at)}</time>
-          ${outgoing ? `<span class="message-status status-${esc(message.status)}" title="${esc(messageStatus(message.status))}" aria-label="${esc(messageStatus(message.status))}">
-            <span class="message-status-icon" aria-hidden="true">${messageStatusIcon(message.status)}</span>
-          </span>` : ''}
+      <article class="message-item ${outgoing ? 'message-out' : 'message-in'}">
+        <time class="message-timestamp">${formatChatTimestamp(message.created_at)}</time>
+        <div class="message-row ${outgoing ? 'message-row-out' : 'message-row-in'}">
+          ${outgoing ? '' : `<span class="message-avatar" aria-hidden="true">${esc(initials(activeContact.name))}</span>`}
+          <div class="bubble ${outgoing ? 'out' : 'in'}" data-message-id="${message.id}" data-status="${esc(message.status)}" data-body="${esc(message.body)}">
+            <span class="message-body">${esc(message.body)}</span>
+            ${message.last_error ? `<span class="message-error">${esc(message.last_error)}</span>` : ''}
+            ${outgoing ? `<span class="message-status status-${esc(message.status)}" title="${esc(messageStatus(message.status))}" aria-label="${esc(messageStatus(message.status))}"><span class="message-status-icon" aria-hidden="true">${messageStatusIcon(message.status)}</span></span>` : ''}
+            <div class="bubble-actions hidden">
+              <button type="button" data-forward="${message.id}">Forward</button>
+              ${message.status === 'failed' ? `<button type="button" data-retry="${message.id}">Retry</button>` : ''}
+              <button type="button" data-delete="${message.id}" aria-label="Remove message from this chat">Delete</button>
+            </div>
+          </div>
         </div>
-        <div class="bubble-actions hidden">
-          <button type="button" data-forward="${message.id}">Forward</button>
-          ${message.status === 'failed' ? `<button type="button" data-retry="${message.id}">Retry</button>` : ''}
-          <button type="button" data-delete="${message.id}" aria-label="Remove message from this chat">Delete</button>
-        </div>
-      </div>`;
+      </article>`;
   }).join('') || '<p class="hint empty-messages">No messages yet. Say hello to your family.</p>';
   const latestMessage = list[list.length - 1];
   const waitingForReply = latestMessage?.direction === 'out' &&
@@ -557,6 +583,15 @@ async function loadMessages() {
   $('#chatReplyStatus').textContent = waitingForReply ? 'Waiting for reply' : '';
   $('#chatReplyStatus').classList.toggle('hidden', !waitingForReply);
   $('#messages').scrollTop = $('#messages').scrollHeight;
+}
+
+function formatChatTimestamp(value) {
+  if (!value) return '';
+  const raw = String(value);
+  const date = new Date(raw.replace(' ', 'T') + (raw.endsWith('Z') ? '' : 'Z'));
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString([], {
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+  });
 }
 
 function estimateText(text) {
@@ -1035,6 +1070,78 @@ async function loadAdminFeedback() {
   const items = await api('/api/admin/feedback');
   $('#adminFeedback').innerHTML = items.map(item => `<article class="feedback-row ${item.status === 'new' ? 'feedback-new' : ''}"><div class="feedback-row-head"><b>${esc(item.category === 'problem' ? 'Something is not working' : item.category === 'idea' ? 'Suggestion' : 'Other')}</b><span>@${esc(item.username)} · ${formatDate(item.created_at)}</span></div><p>${esc(item.message)}</p>${item.status === 'new' ? `<button class="outline" data-feedback="${item.id}" type="button">Mark reviewed</button>` : '<span class="status-pill status-verified">Reviewed</span>'}</article>`).join('') || '<p class="hint">No feedback submitted yet.</p>';
 }
+
+async function loadAnnouncementTargets() {
+  if (announcementTargetsLoaded) return;
+  const targets = await api('/api/admin/announcement-targets');
+  $('#announcementRecipients').innerHTML = targets.map(user => {
+    const group = [user.school_name, user.class_name].filter(Boolean).join(' · ');
+    const searchText = `${user.full_name} ${user.username} ${group}`.toLowerCase();
+    return `<label class="announcement-target" data-search="${esc(searchText)}"><input type="checkbox" value="${user.id}"><span><b>${esc(user.full_name)}</b><small>@${esc(user.username)}${group ? ` · ${esc(group)}` : ''}</small></span></label>`;
+  }).join('') || '<p class="hint">No active student accounts.</p>';
+  announcementTargetsLoaded = true;
+}
+
+$('#announcementAudience').addEventListener('change', async event => {
+  const audience = event.target.value;
+  const isTargeted = audience !== 'all';
+  $('#announcementRecipientsWrap').classList.toggle('hidden', !isTargeted);
+  $('#announcementAudienceHelp').textContent = audience === 'all'
+    ? 'All active student accounts will receive this alert.'
+    : audience === 'one' ? 'Select exactly one active student.' : 'Select two or more active students for this group.';
+  $('#announcementResult').textContent = '';
+  $('#announcementTargetSearch').value = '';
+  $('#announcementRecipients').querySelectorAll('.announcement-target').forEach(label => label.classList.remove('hidden'));
+  if (!isTargeted) return;
+  try {
+    await loadAnnouncementTargets();
+    if (audience === 'one') {
+      const selected = [...$('#announcementRecipients').querySelectorAll('input:checked')];
+      selected.slice(1).forEach(input => { input.checked = false; });
+    }
+  }
+  catch (error) { $('#announcementResult').textContent = error.message; }
+});
+
+$('#announcementTargetSearch').addEventListener('input', event => {
+  const query = event.target.value.trim().toLowerCase();
+  $('#announcementRecipients').querySelectorAll('.announcement-target').forEach(label => {
+    label.classList.toggle('hidden', !label.dataset.search.includes(query));
+  });
+});
+
+$('#announcementRecipients').addEventListener('change', event => {
+  if ($('#announcementAudience').value !== 'one' || !event.target.checked) return;
+  $('#announcementRecipients').querySelectorAll('input[type=checkbox]').forEach(input => {
+    if (input !== event.target) input.checked = false;
+  });
+});
+
+$('#announcementForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target;
+  const audience = $('#announcementAudience').value;
+  const userIds = [...$('#announcementRecipients').querySelectorAll('input:checked')].map(input => Number(input.value));
+  const button = event.submitter || form.querySelector('[type=submit]');
+  $('#announcementResult').textContent = '';
+  try {
+    let result;
+    await withButton(button, 'Sending alert...', async () => {
+      result = await api('/api/admin/announcements', {
+        method: 'POST',
+        body: JSON.stringify({ ...formValues(form), audience, userIds })
+      });
+    });
+    form.reset();
+    $('#announcementRecipientsWrap').classList.add('hidden');
+    $('#announcementRecipients').querySelectorAll('input').forEach(input => { input.checked = false; });
+    $('#announcementRecipients').querySelectorAll('.announcement-target').forEach(label => label.classList.remove('hidden'));
+    $('#announcementAudienceHelp').textContent = 'All active student accounts will receive this alert.';
+    $('#announcementResult').textContent = `Alert sent to ${result.recipientCount} student${result.recipientCount === 1 ? '' : 's'}.`;
+  } catch (error) {
+    $('#announcementResult').textContent = error.message;
+  }
+});
 
 function renderAdminPlans(plans) {
   $('#adminPlans').innerHTML = plans.map(plan => `<div class="admin-row"><div><b>${esc(plan.name)} · ${plan.active ? 'active' : 'inactive'}</b><small>${esc(plan.code)} · ${plan.price_rwf.toLocaleString()} RWF · ${plan.sms_credits} credits · ${plan.contact_limit} contacts · ${plan.term_days} days</small></div>${plan.code === 'free' ? '' : `<button class="outline" data-edit-plan="${plan.id}" type="button">Edit plan</button>`}</div>`).join('');

@@ -564,6 +564,23 @@ app.post('/api/feedback', auth, feedbackLimiter, async (req, res) => {
     .run(req.session.user.id, category, message)));
   res.status(201).json({ ok: true, id: Number(result.lastInsertRowid) });
 });
+app.get('/api/announcements', auth, async (req, res) => {
+  if (req.session.user.role !== 'student') return res.json([]);
+  res.set('Cache-Control', 'no-store');
+  res.json((await (db.prepare(`SELECT a.id,a.title,a.message,a.created_at FROM announcement_recipients r
+    JOIN announcements a ON a.id=r.announcement_id WHERE r.user_id=? AND r.read_at IS NULL
+    ORDER BY a.id DESC LIMIT 20`).all(req.session.user.id))));
+});
+app.patch('/api/announcements/:id/read', auth, async (req, res) => {
+  const result = (await (db.prepare(`UPDATE announcement_recipients SET read_at=CURRENT_TIMESTAMP
+    WHERE announcement_id=? AND user_id=? AND read_at IS NULL`).run(req.params.id, req.session.user.id)));
+  if (!result.changes) {
+    const existing = (await (db.prepare('SELECT announcement_id FROM announcement_recipients WHERE announcement_id=? AND user_id=?')
+      .get(req.params.id, req.session.user.id)));
+    if (!existing) return res.status(404).json({ error: 'Alert not found.' });
+  }
+  res.json({ ok: true });
+});
 
 app.post('/api/register', registerLimiter, async (req,res) => {
   const fullName = String(req.body.fullName || '').trim();
@@ -573,8 +590,8 @@ app.post('/api/register', registerLimiter, async (req,res) => {
   const password = String(req.body.password || '');
   if (fullName.length < 2 || fullName.length > 80 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
       schoolName.length < 2 || schoolName.length > 120 || className.length < 1 || className.length > 80 ||
-      password.length < 3 || password !== String(req.body.confirmPassword || '') || req.body.termsAccepted !== true)
-    return res.status(400).json({error:'Enter your name, valid email, school, class, matching password of at least 3 characters, and accept the terms.'});
+      password.length < 3 || password !== String(req.body.confirmPassword || ''))
+    return res.status(400).json({error:'Enter your name, valid email, school, class, and matching password of at least 3 characters.'});
   if (!isEmailConfigured() && process.env.NODE_ENV === 'production')
     return res.status(503).json({error:'Email verification is not configured. Ask the administrator to configure the email service before registering.'});
   const usernameBase = (email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '').slice(0, 16) || 'student').padEnd(3, '_');
@@ -585,14 +602,12 @@ app.post('/api/register', registerLimiter, async (req,res) => {
   try {
     const hash = await bcrypt.hash(password, 12);
     const freePlan = (await (db.prepare("SELECT id FROM plans WHERE code='free'").get()));
-    const result = (await (db.prepare(`INSERT INTO users(username,full_name,password_hash,free_remaining,email,school_name,class_name,
-      terms_accepted_at,terms_version,plan_id)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`).run(username, fullName, hash, TEST_SMS, email, schoolName, className,
-      new Date().toISOString(), TERMS_VERSION, freePlan.id)));
+    const result = (await (db.prepare(`INSERT INTO users(username,full_name,password_hash,free_remaining,email,school_name,class_name,plan_id)
+      VALUES(?,?,?,?,?,?,?,?)`).run(username, fullName, hash, TEST_SMS, email, schoolName, className, freePlan.id)));
     const id = Number(result.lastInsertRowid);
     (await (logSecurityEvent({ userId:id, type:'registration', risk:'low', details:'New student registration', ipHash })));
     (await (recordCreditTransaction(id, TEST_SMS, 'free', 'Unverified test SMS allowance')));
-    (await (writeAudit(id, 'student_registered', id, `Terms ${TERMS_VERSION}; school/class details supplied`)));
+    (await (writeAudit(id, 'student_registered', id, 'School/class details supplied; awaiting current terms acceptance')));
     const sameProfile = (await (db.prepare(`SELECT COUNT(*) AS count FROM users WHERE id<>? AND role='student'
       AND lower(full_name)=lower(?) AND lower(school_name)=lower(?) AND lower(class_name)=lower(?)
       AND created_at>=datetime('now','-30 days')`).get(id, fullName, schoolName, className))).count;
@@ -1206,6 +1221,42 @@ app.get('/api/admin/feedback', auth, admin, async (req,res)=>{
   res.json((await (db.prepare(`SELECT f.id,f.user_id,f.category,f.message,f.status,f.created_at,f.reviewed_at,
       u.username,u.full_name FROM feedback f JOIN users u ON u.id=f.user_id
     ORDER BY CASE f.status WHEN 'new' THEN 0 ELSE 1 END,f.id DESC LIMIT 300`).all())));
+});
+app.get('/api/admin/announcement-targets', auth, admin, async (req,res)=>{
+  res.json((await (db.prepare("SELECT id,username,full_name,school_name,class_name FROM users WHERE role='student' AND active=1 ORDER BY school_name,class_name,full_name LIMIT 5000").all())));
+});
+app.post('/api/admin/announcements', auth, admin, async (req,res)=>{
+  const title=String(req.body.title||'').trim();
+  const message=String(req.body.message||'').trim();
+  const audience=String(req.body.audience||'');
+  const userIds=Array.isArray(req.body.userIds)
+    ? [...new Set(req.body.userIds.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))]
+    : [];
+  if(title.length<3||title.length>100) return res.status(400).json({error:'Alert title must be 3 to 100 characters.'});
+  if(message.length<5||message.length>1500) return res.status(400).json({error:'Alert message must be 5 to 1,500 characters.'});
+  if(!['all','one','group'].includes(audience)) return res.status(400).json({error:'Choose who should receive this alert.'});
+  if((audience==='one'&&userIds.length!==1)||(audience==='group'&&userIds.length<2))
+    return res.status(400).json({error:audience==='one'?'Choose one student.':'Choose at least two students for a group alert.'});
+  let recipients=[];
+  if(audience==='all') {
+    recipients=(await (db.prepare("SELECT id FROM users WHERE role='student' AND active=1 ORDER BY id").all())).map(row=>row.id);
+  } else {
+    const placeholders=userIds.map(()=>'?').join(',');
+    recipients=(await (db.prepare(`SELECT id FROM users WHERE role='student' AND active=1 AND id IN (${placeholders})`).all(...userIds))).map(row=>row.id);
+    if(recipients.length!==userIds.length) return res.status(400).json({error:'One or more selected student accounts are no longer active.'});
+  }
+  if(!recipients.length) return res.status(409).json({error:'There are no active students to receive this alert.'});
+  const announcementId=await db.transaction(async()=>{
+    const inserted=(await (db.prepare('INSERT INTO announcements(created_by,title,message) VALUES(?,?,?)')
+      .run(req.session.user.id,title,message)));
+    const id=Number(inserted.lastInsertRowid);
+    const addRecipient=db.prepare('INSERT INTO announcement_recipients(announcement_id,user_id) VALUES(?,?)');
+    for(const userId of recipients) (await addRecipient.run(id,userId));
+    (await (writeAudit(req.session.user.id,'announcement_sent',null,`Announcement ${id}; audience ${audience}; ${recipients.length} recipients`)));
+    return id;
+  });
+  for(const userId of recipients) io.to(`user:${userId}`).emit('announcement');
+  res.status(201).json({ok:true,id:announcementId,recipientCount:recipients.length});
 });
 app.patch('/api/admin/feedback/:id', auth, admin, async (req,res)=>{
   const result = (await (db.prepare("UPDATE feedback SET status='reviewed',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='new'")
