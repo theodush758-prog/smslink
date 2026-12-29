@@ -27,6 +27,11 @@ const messageStatusIcon = status => ({
   delivered: '✓✓', failed: '!', retrying: '↻',
   unknown: '?', waiting_gateway: '…', cancelled: '–', demo_sent: '✓'
 }[status] || '');
+const messageStatusShort = status => ({
+  queued: 'Queued', processing: 'Sending', accepted: 'Accepted', sent: 'Sent',
+  delivered: 'Delivered', failed: 'Failed', retrying: 'Retrying',
+  unknown: 'Unknown', waiting_gateway: 'Waiting', cancelled: 'Cancelled', demo_sent: 'Sent'
+}[status] || messageStatus(status));
 const formatDate = value => {
   if (!value) return '—';
   const date = new Date(String(value).replace(' ', 'T') + (String(value).endsWith('Z') ? '' : 'Z'));
@@ -567,7 +572,7 @@ async function loadMessages() {
           <div class="bubble ${outgoing ? 'out' : 'in'}" data-message-id="${message.id}" data-status="${esc(message.status)}" data-body="${esc(message.body)}">
             <span class="message-body">${esc(message.body)}</span>
             ${message.last_error ? `<span class="message-error">${esc(message.last_error)}</span>` : ''}
-            ${outgoing ? `<span class="message-status status-${esc(message.status)}" title="${esc(messageStatus(message.status))}" aria-label="${esc(messageStatus(message.status))}"><span class="message-status-icon" aria-hidden="true">${messageStatusIcon(message.status)}</span></span>` : ''}
+            ${outgoing ? `<span class="message-status status-${esc(message.status)}" title="${esc(messageStatus(message.status))}" aria-label="${esc(messageStatus(message.status))}"><span class="message-status-icon" aria-hidden="true">${messageStatusIcon(message.status)}</span><span class="message-status-label">${esc(messageStatusShort(message.status))}</span></span>` : ''}
             <div class="bubble-actions hidden">
               <button type="button" data-forward="${message.id}">Forward</button>
               ${message.status === 'failed' ? `<button type="button" data-retry="${message.id}">Retry</button>` : ''}
