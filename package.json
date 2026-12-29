@@ -4,9 +4,16 @@
   "private": true,
   "description": "Student-to-parent two-way SMS portal with TextBee and safe demo mode",
   "main": "src/server.js",
-  "scripts": {"start": "node src/server.js", "dev": "node --watch src/server.js", "test": "node --test"},
-  "engines": {"node": ">=20"},
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
+    "@libsql/client": "^0.17.4",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^16.4.7",
