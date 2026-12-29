@@ -509,7 +509,7 @@ io.use(async (socket, next) => {
 app.get('/sms-encoding.js', (req,res)=>res.type('application/javascript').sendFile(path.join(__dirname,'sms-encoding.js')));
 function configuredPublicOrigin() {
   try {
-    const base = new URL(process.env.APP_BASE_URL || '');
+    const base = new URL(process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || 'https://smslink.onrender.com');
     const hostname = base.hostname.toLowerCase();
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
         hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '::1' ||
