@@ -521,13 +521,12 @@ function configuredPublicOrigin() {
   }
 }
 app.get('/robots.txt', (req, res) => {
-  const origin = configuredPublicOrigin();
-  const sitemap = origin ? `Sitemap: ${origin}/sitemap.xml\n` : '';
+  const origin = configuredPublicOrigin() || 'https://smslink.onrender.com';
+  const sitemap = `Sitemap: ${origin}/sitemap.xml\n`;
   res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /socket.io/\n${sitemap}`);
 });
 app.get('/sitemap.xml', (req, res) => {
-  const origin = configuredPublicOrigin();
-  if (!origin) return res.sendStatus(404);
+  const origin = configuredPublicOrigin() || 'https://smslink.onrender.com';
   res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url></urlset>`
   );
