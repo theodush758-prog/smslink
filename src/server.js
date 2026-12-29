@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const http = require('http');
 const path = require('path');
+const fs = require('fs/promises');
 const { Server } = require('socket.io');
 const { db, ready: databaseReady } = require('./db');
 const { sendSms, queryGatewayStatus, verifyTextBeeSignature, getMode, isConfigured, getConfigurationError } = require('./sms');
@@ -506,16 +507,62 @@ io.use(async (socket, next) => {
   next();
 });
 app.get('/sms-encoding.js', (req,res)=>res.type('application/javascript').sendFile(path.join(__dirname,'sms-encoding.js')));
+function configuredPublicOrigin() {
+  try {
+    const base = new URL(process.env.APP_BASE_URL || '');
+    const hostname = base.hostname.toLowerCase();
+    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
+        hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '::1' ||
+        /^127\./.test(hostname) || /^10\./.test(hostname) || /^192\.168\./.test(hostname) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) || hostname.endsWith('.local')) return null;
+    return base.origin;
+  } catch {
+    return null;
+  }
+}
+app.get('/robots.txt', (req, res) => {
+  const origin = configuredPublicOrigin();
+  const sitemap = origin ? `Sitemap: ${origin}/sitemap.xml\n` : '';
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /socket.io/\n${sitemap}`);
+});
+app.get('/sitemap.xml', (req, res) => {
+  const origin = configuredPublicOrigin();
+  if (!origin) return res.sendStatus(404);
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url></urlset>`
+  );
+});
+app.get('/', async (req, res) => {
+  const indexPath = path.join(__dirname, '..', 'public', 'index.html');
+  let html = await fs.readFile(indexPath, 'utf8');
+  const origin = configuredPublicOrigin();
+  if (origin) {
+    html = html.replace('</head>', `  <link rel="canonical" href="${origin}/">\n  <meta property="og:url" content="${origin}/">\n</head>`);
+  }
+  res.type('html').send(html);
+});
 app.use(express.static(path.join(__dirname, '..', 'public')));
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 const emailLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: true, legacyHeaders: false });
 const sendLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 const paymentLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+const feedbackLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 app.get('/api/csrf-token', (req, res) => {
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   res.set('Cache-Control', 'no-store');
   res.json({ token: req.session.csrfToken });
+});
+app.post('/api/feedback', auth, feedbackLimiter, async (req, res) => {
+  const category = String(req.body.category || '').trim();
+  const message = String(req.body.message || '').trim();
+  if (!['idea', 'problem', 'other'].includes(category))
+    return res.status(400).json({ error: 'Choose a feedback category.' });
+  if (message.length < 10 || message.length > 2000)
+    return res.status(400).json({ error: 'Feedback must be between 10 and 2,000 characters.' });
+  const result = (await (db.prepare('INSERT INTO feedback(user_id,category,message) VALUES(?,?,?)')
+    .run(req.session.user.id, category, message)));
+  res.status(201).json({ ok: true, id: Number(result.lastInsertRowid) });
 });
 
 app.post('/api/register', registerLimiter, async (req,res) => {
@@ -1154,6 +1201,18 @@ app.get('/api/admin/audit-log', auth, admin, async (req,res)=>{
   res.json((await (db.prepare(`SELECT a.*,actor.username AS actor_username,target.username AS target_username
     FROM audit_log a LEFT JOIN users actor ON actor.id=a.actor_id LEFT JOIN users target ON target.id=a.target_user_id
     ORDER BY a.id DESC LIMIT 300`).all())));
+});
+app.get('/api/admin/feedback', auth, admin, async (req,res)=>{
+  res.json((await (db.prepare(`SELECT f.id,f.user_id,f.category,f.message,f.status,f.created_at,f.reviewed_at,
+      u.username,u.full_name FROM feedback f JOIN users u ON u.id=f.user_id
+    ORDER BY CASE f.status WHEN 'new' THEN 0 ELSE 1 END,f.id DESC LIMIT 300`).all())));
+});
+app.patch('/api/admin/feedback/:id', auth, admin, async (req,res)=>{
+  const result = (await (db.prepare("UPDATE feedback SET status='reviewed',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='new'")
+    .run(req.params.id)));
+  if (!result.changes) return res.status(404).json({ error: 'New feedback item not found.' });
+  (await (writeAudit(req.session.user.id,'feedback_reviewed',null,`Feedback ${req.params.id}`)));
+  res.json({ ok: true });
 });
 app.post('/api/admin/messages/:id/retry', auth, admin, async (req,res)=>{
   if(!isConfigured()) return res.status(503).json({error:getConfigurationError()});

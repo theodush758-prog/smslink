@@ -281,6 +281,16 @@ CREATE TABLE IF NOT EXISTS gateway_state (
  last_success_at TEXT,
  last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS feedback (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ category TEXT NOT NULL CHECK(category IN ('idea','problem','other')),
+ message TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','reviewed')),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ reviewed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS feedback_status_created_idx ON feedback(status,created_at DESC);
 `)));
 // Safe migrations for databases created by earlier project versions.
 const columns = (await (db.prepare('PRAGMA table_info(users)').all())).map(c => c.name);

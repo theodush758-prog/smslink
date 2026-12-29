@@ -3,20 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#168b65">
-  <title>Family SMS Bridge</title>
-  <link rel="stylesheet" href="/style.css?v=20261229.2">
+  <meta name="theme-color" content="#006345">
+  <meta name="description" content="SMS Link helps students message parents and guardians by SMS. Send an update from school; family members can reply from any phone without installing an app.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SMS Link">
+  <meta property="og:title" content="SMS Link | Student-to-Family SMS Messaging">
+  <meta property="og:description" content="A simple way for students to message parents and guardians by SMS. Family members can reply from any phone, with no app required.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="SMS Link | Student-to-Family SMS Messaging">
+  <meta name="twitter:description" content="Stay connected with family through simple two-way SMS messaging for students, parents, and guardians.">
+  <title>SMS Link | Student-to-Family SMS Messaging</title>
+  <link rel="icon" type="image/png" href="/sms-link-logo.png">
+  <link rel="apple-touch-icon" href="/sms-link-logo.png">
+  <link rel="stylesheet" href="/style.css?v=20261229.7">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SMS Link",
+    "description": "A student-to-family SMS messaging app that lets students contact parents and guardians, who can reply from any phone.",
+    "applicationCategory": "CommunicationApplication",
+    "operatingSystem": "Any"
+  }
+  </script>
 </head>
 <body>
+
+<div id="appSplash" class="app-splash" role="status" aria-live="polite" aria-label="Connecting you to your family">
+  <div class="splash-content">
+    <img class="splash-logo" src="/sms-link-logo.png" alt="SMS Link">
+    <div class="splash-spinner" aria-hidden="true"></div>
+    <p>Connecting you to your family...</p>
+  </div>
+</div>
 <div class="app-shell">
+
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true">✉</span>
-      <div><b>FamilyLink</b><small>Student ↔ Family SMS</small></div>
+      <img class="logo" src="/sms-link-logo.png" alt="SMS Link">
+      <div><b>SMS Link</b><small>Stay connected with your family</small></div>
     </div>
     <div class="top-actions">
+      <button id="feedbackBtn" class="outline feedback-trigger hidden" type="button" aria-label="Share feedback"><span aria-hidden="true">✉</span> Feedback</button>
       <span id="modeBadge" class="mode hidden" aria-hidden="true"></span>
       <span id="gatewayBadge" class="mode hidden" aria-live="polite"></span>
+      <span id="userAvatar" class="header-avatar" aria-hidden="true">S</span>
       <span id="userLabel"></span>
       <button id="editProfileBtn" class="outline hidden" type="button">Account settings</button>
       <button id="logoutBtn" class="ghost hidden" type="button">Sign out</button>
@@ -27,8 +59,8 @@
     <section id="authView" class="auth-layout">
       <div class="welcome">
         <div class="eyebrow">STAY CONNECTED</div>
-        <h1>A simple way to reach your family.</h1>
-        <p>Send a message from school. Your parent or guardian receives a normal SMS and can reply from their phone.</p>
+        <h1>Stay connected with family through SMS.</h1>
+        <p>SMS Link helps students message parents and guardians from school. Family members receive a normal text message and can reply from any phone.</p>
         <div class="feature"><span>✓</span> No app needed for parents</div>
         <div class="feature"><span>✓</span> Private student conversations</div>
         <div class="feature"><span>✓</span> Clear SMS delivery updates</div>
@@ -54,7 +86,7 @@
           <label>Password (at least 3 characters)<span class="password-field"><input name="password" type="password" required minlength="3" autocomplete="new-password"><button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button></span></label>
           <label>Confirm password<span class="password-field"><input name="confirmPassword" type="password" required minlength="3" autocomplete="new-password"><button class="password-toggle" type="button" aria-label="Show confirm password" aria-pressed="false">Show</button></span></label>
           <p id="registerError" class="error form-error" role="alert" aria-live="polite"></p>
-          <div id="registerScrollHint" class="register-scroll-hint" aria-hidden="true"><span>☟</span> More fields below — scroll down</div>
+          <div id="registerScrollHint" class="register-scroll-hint" aria-hidden="true"><span class="scroll-hand">👇</span><span>Scroll down for more fields</span></div>
           <p class="hint">New accounts receive 2 SMS credits. Verify your email to unlock 10 free SMS credits for the term.</p>
           <p class="warning-text"><b>Account fairness:</b> Creating extra accounts to obtain additional free SMS may result in review or restrictions. Shared school networks or guardian numbers are not automatic proof of abuse.</p>
           <p class="privacy-intro"><b>Privacy and terms:</b> Your account and messages are used to provide this service. Authorized administrators may review message information for support and safety. The full details are below.</p>
@@ -71,20 +103,30 @@
       </div>
     </section>
 
-    <section id="studentView" class="workspace hidden">
+    <section id="studentView" class="dashboard-page hidden">
+      <aside class="dashboard-rail">
+        <nav class="student-nav" aria-label="Student navigation">
+          <button class="nav-link active" data-nav="chats" type="button"><span class="rail-icon">▣</span> Messages</button>
+          <button class="nav-link" data-nav="settings" type="button"><span class="rail-icon">♙</span> My Account</button>
+          <button id="getCreditsNav" class="nav-link credits-nav" data-nav="credits" type="button"><span class="rail-icon">▤</span> Buy Credits</button>
+          <button class="nav-link" data-nav="payments" type="button"><span class="rail-icon">▧</span> Payment History</button>
+          <button class="nav-link" data-nav="contacts" type="button"><span class="rail-icon">♡</span> Contacts</button>
+          <button class="nav-link" data-nav="help" type="button"><span class="rail-icon">?</span> Help</button>
+          <button id="railLogoutBtn" class="nav-link" type="button"><span class="rail-icon">⇥</span> Logout</button>
+        </nav>
+        <div class="rail-promo"><img src="/sms-link-logo.png" alt=""><b>SMS Link</b><p>A better way to communicate with your family.</p><span class="promo-wave"></span></div>
+      </aside>
+      <div class="dashboard-main">
+        <div class="dashboard-summary">
+          <article class="summary-card credit-summary"><div class="summary-icon">▤</div><div><span>SMS Credits</span><strong id="summaryCredits">0</strong><small>Available</small></div></article>
+          <article class="summary-card contact-summary"><div class="summary-icon">▰</div><div><span>Conversations</span><strong id="summaryContacts">0</strong><small>Family contacts</small></div></article>
+        </div>
+        <div class="workspace">
       <aside class="sidebar">
       <div class="side-head">
           <button id="sideProfileBtn" class="side-profile profile-shortcut" type="button" aria-label="View or edit your profile"><div class="avatar" id="sideAvatar">S</div><div><b id="sideName">Student</b><small id="creditLabel">Credits</small><small class="profile-action-label">View / edit profile</small></div></button>
           <button id="addContactBtn" class="round" type="button" title="Add parent or guardian" aria-label="Add parent or guardian">+</button>
         </div>
-        <nav class="student-nav" aria-label="Student navigation">
-          <button class="nav-link active" data-nav="chats" type="button">Chats</button>
-          <button class="nav-link" data-nav="contacts" type="button">Contacts</button>
-          <button id="getCreditsNav" class="nav-link credits-nav" data-nav="credits" type="button">Get SMS credits</button>
-          <button class="nav-link" data-nav="payments" type="button">Payment history</button>
-          <button class="nav-link" data-nav="settings" type="button">Account settings</button>
-          <button class="nav-link" data-nav="help" type="button">Help</button>
-        </nav>
         <div class="contact-list-heading"><h2>Chats</h2></div>
         <input id="contactSearch" class="search" type="search" placeholder="Search conversations" aria-label="Search conversations">
         <div id="contactList" class="contact-list"></div>
@@ -135,6 +177,9 @@
         <div id="emailPanel" class="notice"><b>Email verification</b><p id="emailStatus"></p><form id="emailForm"><label>Email address<input type="email" name="email" required maxlength="254" placeholder="you@example.com"></label><button class="outline wide" type="submit">Save and send verification</button></form><button id="resendVerifyBtn" class="outline wide hidden" type="button">Resend verification email</button></div>
         <div class="notice"><b>How it works</b><p>Messages are sent through the configured SMS gateway. Replies are routed only when a guardian number matches one student account.</p></div>
       </aside>
+        </div>
+        <footer class="dashboard-status"><span class="status-ready-dot"></span><b>SMS Link</b><span class="status-divider">·</span><span>Ready to send messages</span><div class="status-spacer"></div><span class="free-status">Free SMS: <b id="summaryFreeCredits">0</b> remaining</span><button class="primary buy-more" type="button" data-nav="credits">▣ &nbsp; Buy More Credits</button></footer>
+      </div>
     </section>
 
     <section id="adminView" class="admin-view hidden">
@@ -151,6 +196,7 @@
         <div class="admin-card"><h3>Suspicious activity review</h3><p>Signals are for manual review, not proof of abuse. Shared networks and guardian numbers are common for siblings and schools.</p><div id="adminSecurity"></div></div>
         <div class="admin-card"><h3>Incoming SMS needing review</h3><p>Ambiguous senders, including carrier notices, are never routed to multiple students.</p><div id="adminInbound"></div></div>
       </div>
+      <div class="admin-card"><h3>User feedback</h3><p>Feedback sent from the app appears here for administrator review.</p><div id="adminFeedback"></div></div>
       <div class="admin-grid">
         <div class="admin-card"><h3>Gateway configuration</h3><p>API keys and device IDs stay in the server environment and are never returned to the browser.</p><p id="gatewayState" role="status"></p><div id="gatewayOfflineNotice" class="gateway-offline-marquee hidden" role="status" aria-live="polite"><span></span></div><div id="gatewayDeviceInfo" class="gateway-device-info hidden" aria-live="polite"></div><div class="button-row"><button id="gatewayTestBtn" class="outline" type="button">Check live gateway status</button><button id="gatewayOfflineBtn" class="outline" type="button">Mark gateway offline</button><button id="gatewayUnknownBtn" class="outline" type="button">Mark status unknown</button></div><p>Live checks query the configured TextBee device; signed webhooks also update its status. Status checks do not send an SMS.</p></div>
         <div class="admin-card"><h3>Administrator security</h3><form id="adminPasswordForm"><label>Current password<input name="currentPassword" type="password" required autocomplete="current-password"></label><label>New password (12+ characters)<input name="newPassword" type="password" minlength="12" required autocomplete="new-password"></label><button class="primary" type="submit">Update password</button></form></div>
@@ -166,6 +212,6 @@
 </div>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/sms-encoding.js"></script>
-<script src="/app.js?v=20261228.4"></script>
+<script src="/app.js?v=20261229.1"></script>
 </body>
 </html>

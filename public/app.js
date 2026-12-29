@@ -199,6 +199,7 @@ $('#forgotPasswordBtn').addEventListener('click', () => {
 async function boot() {
   try {
     me = await api('/api/me');
+    $('#feedbackBtn').classList.remove('hidden');
     $('#authView').classList.add('hidden');
     $('#logoutBtn').classList.remove('hidden');
     $('#editProfileBtn').classList.remove('hidden');
@@ -284,6 +285,7 @@ function updateStudentHeader() {
   $('#sideName').textContent = me.fullName;
   $('#sideAvatar').textContent = initials(me.fullName);
   $('#userLabel').textContent = me.fullName;
+  $('#userAvatar').textContent = initials(me.fullName);
   $('#contactLimitLabel').textContent = `${me.contactCount} of ${me.contactLimit} guardian numbers · ${me.plan.name}`;
   $('#planName').textContent = me.plan.name;
   $('#planDetails').textContent = `Up to ${me.contactLimit} guardian numbers${me.plan.expiresAt ? ` · expires ${formatDate(me.plan.expiresAt)}` : ''}.`;
@@ -294,10 +296,12 @@ function updateCredits() {
   $('#freeCount').textContent = me.freeRemaining;
   $('#paidCount').textContent = me.paidCredits;
   $('#totalCount').textContent = me.totalCredits;
+  $('#summaryCredits').textContent = me.totalCredits;
+  $('#summaryFreeCredits').textContent = me.freeRemaining;
   const low = me.totalCredits <= 3;
   const creditLink = $('#getCreditsNav');
   creditLink.classList.toggle('credits-low', low);
-  creditLink.textContent = low ? `Get SMS credits · ${me.totalCredits} left` : 'Get SMS credits';
+  creditLink.innerHTML = `<span class="rail-icon">▤</span> ${low ? `Buy Credits · ${me.totalCredits} left` : 'Buy Credits'}`;
 }
 
 async function refreshMe() {
@@ -409,6 +413,7 @@ function openTermsModal() {
 async function loadContacts({ notifyNew = false } = {}) {
   const previousUnread = new Map(contacts.map(contact => [contact.id, Number(contact.unread_count) || 0]));
   contacts = await api('/api/contacts');
+  $('#summaryContacts').textContent = contacts.length;
   renderContacts();
   if (notifyNew) {
     const incoming = contacts.find(contact => (Number(contact.unread_count) || 0) > (previousUnread.get(contact.id) || 0));
@@ -887,6 +892,27 @@ function openHelp() {
   modal(`<h2 id="modalTitle">Help and message statuses</h2><p><b>Queued:</b> stored safely while waiting for the gateway.</p><p><b>Accepted:</b> the SMS provider accepted the request; this is not delivery confirmation.</p><p><b>Delivered:</b> a verified carrier delivery report arrived. Some carriers do not provide reports.</p><p><b>Unknown:</b> the provider may have accepted the request, so it cannot be resent until an administrator checks the provider evidence.</p><p>For email, account, or payment help, contact your school or the platform administrator. Never share a password, mobile-money PIN, or one-time code.</p>`);
 }
 
+function openFeedbackForm() {
+  modal(`<h2 id="modalTitle">Share feedback</h2><p class="hint">Tell the SMS Link team what is working or what could be better. An administrator can see your username with this message.</p><form id="feedbackForm"><label>Feedback type<select name="category" required><option value="idea">Suggestion</option><option value="problem">Something is not working</option><option value="other">Other</option></select></label><label>Your feedback<textarea name="message" required minlength="10" maxlength="2000" rows="5" placeholder="Share the details…"></textarea></label><p id="feedbackError" class="form-error error" role="alert"></p><button class="primary wide" type="submit">Send feedback</button></form>`);
+}
+
+$('#feedbackBtn').addEventListener('click', openFeedbackForm);
+$('#modalContent').addEventListener('submit', async event => {
+  if (event.target.id !== 'feedbackForm') return;
+  event.preventDefault();
+  const form = event.target;
+  const button = event.submitter || form.querySelector('[type=submit]');
+  try {
+    await withButton(button, 'Sending feedback...', async () => {
+      await api('/api/feedback', { method: 'POST', body: JSON.stringify(formValues(form)) });
+    });
+    $('#modal').classList.add('hidden');
+    toast('Thanks, your feedback was sent to the SMS Link team.');
+  } catch (error) {
+    $('#feedbackError').textContent = error.message;
+  }
+});
+
 document.querySelectorAll('[data-nav]').forEach(button => button.addEventListener('click', async () => {
   document.querySelectorAll('[data-nav]').forEach(nav => nav.classList.toggle('active', nav === button));
   const action = button.dataset.nav;
@@ -904,6 +930,8 @@ document.querySelectorAll('[data-nav]').forEach(button => button.addEventListene
     renderContacts();
   }
 }));
+
+$('#railLogoutBtn').addEventListener('click', () => $('#logoutBtn').click());
 
 $('#sideProfileBtn').addEventListener('click', openProfileModal);
 $('#balanceShortcut').addEventListener('click', () => openCredits());
@@ -972,6 +1000,7 @@ async function loadAdmin() {
   renderAdminPlans(data.plans);
   await loadAdminQueue();
   await loadAdminAudit();
+  await loadAdminFeedback();
 }
 
 function renderAdminUsers(users) {
@@ -1000,6 +1029,11 @@ function renderAdminSecurity(events) {
 
 function renderAdminInbound(items) {
   $('#adminInbound').innerHTML = items.map(item => `<div class="admin-row"><div><b>${esc(item.sender)} · ${item.reviewed ? 'reviewed' : 'needs review'}</b><small>${esc(item.reason)} · ${esc(item.body)} · ${formatDate(item.created_at)}</small></div>${item.reviewed ? '' : `<button class="outline" data-inbound="${item.id}" type="button">Mark reviewed</button>`}</div>`).join('') || '<p class="hint">No unmatched messages.</p>';
+}
+
+async function loadAdminFeedback() {
+  const items = await api('/api/admin/feedback');
+  $('#adminFeedback').innerHTML = items.map(item => `<article class="feedback-row ${item.status === 'new' ? 'feedback-new' : ''}"><div class="feedback-row-head"><b>${esc(item.category === 'problem' ? 'Something is not working' : item.category === 'idea' ? 'Suggestion' : 'Other')}</b><span>@${esc(item.username)} · ${formatDate(item.created_at)}</span></div><p>${esc(item.message)}</p>${item.status === 'new' ? `<button class="outline" data-feedback="${item.id}" type="button">Mark reviewed</button>` : '<span class="status-pill status-verified">Reviewed</span>'}</article>`).join('') || '<p class="hint">No feedback submitted yet.</p>';
 }
 
 function renderAdminPlans(plans) {
@@ -1128,6 +1162,7 @@ $('#adminView').addEventListener('click', async event => {
   const toggle = event.target.closest('[data-toggle]');
   const security = event.target.closest('[data-security]');
   const inbound = event.target.closest('[data-inbound]');
+  const feedback = event.target.closest('[data-feedback]');
   const verify = event.target.closest('[data-payment-verify]');
   const reject = event.target.closest('[data-payment-reject]');
   const retry = event.target.closest('[data-admin-retry]');
@@ -1157,11 +1192,12 @@ $('#adminView').addEventListener('click', async event => {
         await loadAdmin();
       });
       toast(`Student ${action}d.`);
-    } else if (security || inbound) {
-      const item = security || inbound;
-      const route = security ? 'security-events' : 'inbound';
+    } else if (security || inbound || feedback) {
+      const item = security || inbound || feedback;
+      const route = security ? 'security-events' : inbound ? 'inbound' : 'feedback';
       await withButton(button, 'Saving...', async () => {
-        await api(`/api/admin/${route}/${item.dataset[security ? 'security' : 'inbound']}`, { method: 'PATCH', body: JSON.stringify({}) });
+        const id = security ? item.dataset.security : inbound ? item.dataset.inbound : item.dataset.feedback;
+        await api(`/api/admin/${route}/${id}`, { method: 'PATCH', body: JSON.stringify({}) });
         await loadAdmin();
       });
       toast('Review action saved.');
@@ -1233,4 +1269,12 @@ async function handleAuthLink() {
   }
 }
 
-handleAuthLink().finally(() => boot());
+handleAuthLink().finally(async () => {
+  await boot();
+  const splash = document.getElementById('appSplash');
+  if (splash) {
+    splash.classList.add('is-leaving');
+    splash.addEventListener('transitionend', () => splash.remove(), { once: true });
+    setTimeout(() => splash.remove(), 500);
+  }
+});
