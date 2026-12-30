@@ -1385,7 +1385,7 @@ async function handleAuthLink() {
 handleAuthLink().finally(async () => {
   const splashStartedAt = Date.now();
   await boot();
-  await new Promise(resolve => setTimeout(resolve, Math.max(0, 900 - (Date.now() - splashStartedAt))));
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, 1300 - (Date.now() - splashStartedAt))));
   const splash = document.getElementById('appSplash');
   if (splash) {
     splash.classList.add('is-leaving');
