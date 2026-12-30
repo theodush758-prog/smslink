@@ -1202,6 +1202,20 @@ app.patch('/api/admin/plans/:id', auth, admin, async (req,res)=>{
     WHERE id=?`)
     .run(name,price,credits,contactsLimit,termDays,req.body.active===true?1:0,req.params.id)));
   if(!result.changes) return res.status(404).json({error:'Plan not found.'});
+  const updatedPlan = (await db.prepare('SELECT id,code FROM plans WHERE id=?').get(req.params.id));
+  if (updatedPlan.code === 'free') {
+    const students = await db.prepare(`SELECT u.id,u.free_remaining FROM users u
+      WHERE u.role='student' AND NOT EXISTS (
+        SELECT 1 FROM subscriptions s WHERE s.user_id=u.id AND s.status='active' AND datetime(s.expires_at)>datetime('now')
+      )`).all();
+    await db.transaction(async () => {
+      for (const student of students) {
+        const difference = credits - student.free_remaining;
+        if (difference) await recordCreditTransaction(student.id, difference, 'free', 'Administrator updated free plan allowance', { adminId:req.session.user.id });
+        await db.prepare('UPDATE users SET free_remaining=? WHERE id=?').run(credits, student.id);
+      }
+    });
+  }
   (await (writeAudit(req.session.user.id,'plan_updated',null,`Updated plan ${req.params.id}`)));
   res.json({ok:true});
 });

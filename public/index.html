@@ -34,6 +34,7 @@
 <div id="appSplash" class="app-splash" role="status" aria-live="polite" aria-label="Connecting you to your family">
   <div class="splash-content">
     <img class="splash-logo" src="/sms-link-logo.png" alt="SMS Link">
+    <div class="splash-spinner" aria-hidden="true"></div>
   </div>
 </div>
 <div class="app-shell">
@@ -191,7 +192,6 @@
         <div class="admin-card"><h3>Suspicious activity review</h3><p>Signals are for manual review, not proof of abuse. Shared networks and guardian numbers are common for siblings and schools.</p><div id="adminSecurity"></div></div>
         <div class="admin-card"><h3>Incoming SMS needing review</h3><p>Ambiguous senders, including carrier notices, are never routed to multiple students.</p><div id="adminInbound"></div></div>
       </div>
-      <div class="admin-card"><h3>User feedback</h3><p>Feedback sent from the app appears here for administrator review.</p><div id="adminFeedback"></div></div>
       <div class="admin-grid">
         <div class="admin-card"><h3>Gateway configuration</h3><p>API keys and device IDs stay in the server environment and are never returned to the browser.</p><p id="gatewayState" role="status"></p><div id="gatewayOfflineNotice" class="gateway-offline-marquee hidden" role="status" aria-live="polite"><span></span></div><div id="gatewayDeviceInfo" class="gateway-device-info hidden" aria-live="polite"></div><div class="button-row"><button id="gatewayTestBtn" class="outline" type="button">Check live gateway status</button><button id="gatewayOfflineBtn" class="outline" type="button">Mark gateway offline</button><button id="gatewayUnknownBtn" class="outline" type="button">Mark status unknown</button></div><p>Live checks query the configured TextBee device; signed webhooks also update its status. Status checks do not send an SMS.</p></div>
         <div class="admin-card"><h3>Administrator security</h3><form id="adminPasswordForm"><label>Current password<input name="currentPassword" type="password" required autocomplete="current-password"></label><label>New password (12+ characters)<input name="newPassword" type="password" minlength="12" required autocomplete="new-password"></label><button class="primary" type="submit">Update password</button></form></div>

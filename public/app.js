@@ -1043,7 +1043,6 @@ async function loadAdmin() {
   renderAdminPlans(data.plans);
   await loadAdminQueue();
   await loadAdminAudit();
-  await loadAdminFeedback();
 }
 
 function renderAdminUsers(users) {
@@ -1277,7 +1276,6 @@ $('#adminView').addEventListener('click', async event => {
   const toggle = event.target.closest('[data-toggle]');
   const security = event.target.closest('[data-security]');
   const inbound = event.target.closest('[data-inbound]');
-  const feedback = event.target.closest('[data-feedback]');
   const verify = event.target.closest('[data-payment-verify]');
   const reject = event.target.closest('[data-payment-reject]');
   const retry = event.target.closest('[data-admin-retry]');
@@ -1307,11 +1305,11 @@ $('#adminView').addEventListener('click', async event => {
         await loadAdmin();
       });
       toast(`Student ${action}d.`);
-    } else if (security || inbound || feedback) {
-      const item = security || inbound || feedback;
-      const route = security ? 'security-events' : inbound ? 'inbound' : 'feedback';
+    } else if (security || inbound) {
+      const item = security || inbound;
+      const route = security ? 'security-events' : 'inbound';
       await withButton(button, 'Saving...', async () => {
-        const id = security ? item.dataset.security : inbound ? item.dataset.inbound : item.dataset.feedback;
+        const id = security ? item.dataset.security : item.dataset.inbound;
         await api(`/api/admin/${route}/${id}`, { method: 'PATCH', body: JSON.stringify({}) });
         await loadAdmin();
       });
