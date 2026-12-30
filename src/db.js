@@ -380,8 +380,6 @@ for (const [name, sql] of [
   ('pro_standard','Pro Standard',2500,80,10,90,1),
   ('pro_premium','Pro Premium',3500,120,15,90,1)`).run()));
 (await (db.exec("UPDATE users SET plan_id=(SELECT id FROM plans WHERE code='free') WHERE plan_id IS NULL")));
-// Existing student accounts move to the new two-message unverified trial.
-(await (db.exec("UPDATE users SET free_remaining=2 WHERE role='student' AND email_verified=0 AND free_remaining>2")));
 }
 const ready = initialize();
 module.exports = { db, ready };
