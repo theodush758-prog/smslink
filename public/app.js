@@ -64,7 +64,10 @@ async function api(url, options = {}) {
   const response = await fetch(url, { credentials: 'same-origin', ...options, method, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(data.error || `Request failed (${response.status}).`);
+    const publicMessage = response.status >= 500
+      ? 'Something went wrong. Please try again shortly.'
+      : (data.error || 'The request could not be completed. Please try again.');
+    const error = new Error(publicMessage);
     error.status = response.status;
     throw error;
   }
@@ -1149,7 +1152,7 @@ $('#announcementForm').addEventListener('submit', async event => {
 });
 
 function renderAdminPlans(plans) {
-  $('#adminPlans').innerHTML = plans.map(plan => `<div class="admin-row"><div><b>${esc(plan.name)} · ${plan.active ? 'active' : 'inactive'}</b><small>${esc(plan.code)} · ${plan.price_rwf.toLocaleString()} RWF · ${plan.sms_credits} credits · ${plan.contact_limit} contacts · ${plan.term_days} days</small></div>${plan.code === 'free' ? '' : `<button class="outline" data-edit-plan="${plan.id}" type="button">Edit plan</button>`}</div>`).join('');
+  $('#adminPlans').innerHTML = plans.map(plan => `<div class="admin-row"><div><b>${esc(plan.name)} · ${plan.active ? 'active' : 'inactive'}</b><small>${esc(plan.code)} · ${plan.price_rwf.toLocaleString()} RWF · ${plan.sms_credits} free SMS · ${plan.contact_limit} guardian numbers · ${plan.term_days} days</small></div><button class="outline" data-edit-plan="${plan.id}" type="button">Edit plan</button></div>`).join('');
 }
 
 async function loadAdminQueue() {
@@ -1382,7 +1385,9 @@ async function handleAuthLink() {
 }
 
 handleAuthLink().finally(async () => {
+  const splashStartedAt = Date.now();
   await boot();
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, 900 - (Date.now() - splashStartedAt))));
   const splash = document.getElementById('appSplash');
   if (splash) {
     splash.classList.add('is-leaving');

@@ -27,9 +27,8 @@ for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
     Array.isArray(handler) ? handler.map(asyncHandler) : asyncHandler(handler)));
 }
 const PORT = Number(process.env.PORT || 3000);
-const FREE_SMS = Number(process.env.FREE_SMS_PER_TERM || 10);
 const TEST_SMS = 2;
-const MAX_GUARDIAN_CONTACTS = Math.max(1, Number(process.env.MAX_GUARDIAN_CONTACTS || 3));
+async function getFreePlan() { return (await db.prepare("SELECT * FROM plans WHERE code='free'").get()); }
 const MAX_SEND_ATTEMPTS = Math.max(1, Number(process.env.MAX_SMS_ATTEMPTS || 8));
 const MESSAGE_REVIEW_THRESHOLD = Math.max(1, Number(process.env.SMS_REVIEW_THRESHOLD || 20));
 const TERMS_VERSION = '2026-12';
@@ -155,8 +154,10 @@ async function getUser(id) {
     if (current.email_verified && current.free_period_started_at &&
         (await (db.prepare("SELECT datetime(?,'+3 months')<=datetime('now') AS expired").get(current.free_period_started_at))).expired) {
       if (current.free_remaining) (await (recordCreditTransaction(id, -current.free_remaining, 'free', 'Expired previous term allowance')));
-      (await (db.prepare('UPDATE users SET free_remaining=?,free_period_started_at=CURRENT_TIMESTAMP WHERE id=?').run(FREE_SMS, id)));
-      (await (recordCreditTransaction(id, FREE_SMS, 'free', 'New verified term allowance')));
+      const freePlan = await getFreePlan();
+      const freeSms = freePlan?.sms_credits ?? 10;
+      (await (db.prepare('UPDATE users SET free_remaining=?,free_period_started_at=CURRENT_TIMESTAMP WHERE id=?').run(freeSms, id)));
+      (await (recordCreditTransaction(id, freeSms, 'free', 'New verified term allowance')));
     }
     const latest = (await (db.prepare('SELECT * FROM users WHERE id=?').get(id)));
     if (latest.paid_credits_expires_at && Date.parse(latest.paid_credits_expires_at) <= Date.now() && latest.paid_credits > 0) {
@@ -170,7 +171,7 @@ async function getUser(id) {
 async function userView(user) {
   const plan = (await (getCurrentPlan(user.id)));
   const contactCount = (await (db.prepare('SELECT COUNT(*) AS count FROM contacts WHERE user_id=? AND active=1').get(user.id))).count;
-  const contactLimit = plan.code === 'free' ? MAX_GUARDIAN_CONTACTS : plan.contact_limit;
+  const contactLimit = plan.contact_limit;
   const risk = (await (db.prepare("SELECT COUNT(*) AS n FROM security_events WHERE user_id=? AND reviewed=0 AND risk_level IN ('medium','high')").get(user.id))).n;
   const freeExpiry = user.free_period_started_at
     ? (await (db.prepare("SELECT datetime(?,'+3 months') AS expires_at").get(user.free_period_started_at))).expires_at
@@ -527,9 +528,12 @@ app.get('/robots.txt', (req, res) => {
 });
 app.get('/sitemap.xml', (req, res) => {
   const origin = configuredPublicOrigin() || 'https://smslink.onrender.com';
-  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url></urlset>`
-  );
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${origin}/</loc>\n  </url>\n</urlset>`;
+  res.status(200)
+    .set('Content-Type', 'application/xml; charset=utf-8')
+    .set('X-Content-Type-Options', 'nosniff')
+    .set('Cache-Control', 'public, max-age=3600')
+    .send(xml);
 });
 app.get('/', async (req, res) => {
   const indexPath = path.join(__dirname, '..', 'public', 'index.html');
@@ -730,10 +734,10 @@ async function completeEmailVerification(row) {
     (await (db.prepare(`UPDATE users SET email=?,pending_email=NULL,email_verified=1,email_verified_at=COALESCE(email_verified_at,CURRENT_TIMESTAMP),
       free_period_started_at=CASE WHEN email_verified_at IS NULL THEN CURRENT_TIMESTAMP ELSE free_period_started_at END,
       free_remaining=CASE WHEN email_verified_at IS NULL THEN ? ELSE free_remaining END WHERE id=?`)
-      .run(row.email,FREE_SMS,row.user_id)));
+      .run(row.email,((await getFreePlan())?.sms_credits ?? 10),row.user_id)));
     if(firstVerification) {
       if(user.free_remaining) (await (recordCreditTransaction(user.id,-user.free_remaining,'free','Replaced unverified test allowance after email verification')));
-      (await (recordCreditTransaction(user.id,FREE_SMS,'free','First verified term allowance')));
+      (await (recordCreditTransaction(user.id,((await getFreePlan())?.sms_credits ?? 10),'free','First verified term allowance')));
     }
   })));
   (await (writeAudit(row.user_id, 'email_verified', row.user_id)));
@@ -815,7 +819,7 @@ app.post('/api/contacts', auth, async (req,res)=>{
   const user=(await (getUser(uid)));
   if(!user.terms_accepted_at || user.terms_version!==TERMS_VERSION) return res.status(403).json({error:'Accept the current terms before adding a guardian contact.'});
   const plan=(await (getCurrentPlan(uid)));
-  const contactLimit=plan.code==='free'?MAX_GUARDIAN_CONTACTS:plan.contact_limit;
+  const contactLimit=plan.contact_limit;
   const currentCount=(await (db.prepare('SELECT COUNT(*) AS n FROM contacts WHERE user_id=? AND active=1').get(uid))).n;
   if(currentCount>=contactLimit) return res.status(402).json({error:`Your ${plan.name} plan includes ${contactLimit} guardian numbers. Upgrade your plan to add another number.`});
   try {
@@ -1195,9 +1199,9 @@ app.patch('/api/admin/plans/:id', auth, admin, async (req,res)=>{
       !Number.isInteger(termDays) || termDays<1 || termDays>365)
     return res.status(400).json({error:'Enter valid plan details, credits, price, contact limit, and term length.'});
   const result=(await (db.prepare(`UPDATE plans SET name=?,price_rwf=?,sms_credits=?,contact_limit=?,term_days=?,active=?,updated_at=CURRENT_TIMESTAMP
-    WHERE id=? AND code<>'free'`)
+    WHERE id=?`)
     .run(name,price,credits,contactsLimit,termDays,req.body.active===true?1:0,req.params.id)));
-  if(!result.changes) return res.status(404).json({error:'Paid plan not found.'});
+  if(!result.changes) return res.status(404).json({error:'Plan not found.'});
   (await (writeAudit(req.session.user.id,'plan_updated',null,`Updated plan ${req.params.id}`)));
   res.json({ok:true});
 });
