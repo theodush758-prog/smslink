@@ -404,7 +404,7 @@ app.use(helmet({
   }
 }));
 // TextBee signature validation needs the exact raw request body.
-app.post('/webhooks/textbee', express.raw({ type: 'application/json', limit: '100kb' }), async (req, res) => {
+app.post(['/webhooks/textbee', '/'], express.raw({ type: 'application/json', limit: '100kb' }), async (req, res) => {
   const secret = process.env.TEXTBEE_WEBHOOK_SECRET;
   const sig = req.get('X-Textbee-Signature');
   const raw = req.body.toString('utf8');
@@ -412,7 +412,7 @@ app.post('/webhooks/textbee', express.raw({ type: 'application/json', limit: '10
   let event;
   try { event = JSON.parse(raw); } catch { return res.status(400).send('Invalid JSON'); }
   const eventType = String(event.webhookEvent || '');
-  if (!['MESSAGE_RECEIVED','MESSAGE_SENT','MESSAGE_DELIVERED','MESSAGE_FAILED','DEVICE_OFFLINE','DEVICE_ONLINE'].includes(eventType)) return res.sendStatus(200);
+  if (!['MESSAGE_RECEIVED','MESSAGE_SENT','MESSAGE_DELIVERED','MESSAGE_FAILED','UNKNOWN_STATE','DEVICE_OFFLINE','DEVICE_ONLINE','SMS_STATUS_UPDATED'].includes(eventType)) return res.sendStatus(200);
   if (['DEVICE_OFFLINE','DEVICE_ONLINE'].includes(eventType) && process.env.TEXTBEE_DEVICE_ID &&
       event.deviceId && String(event.deviceId) !== process.env.TEXTBEE_DEVICE_ID) return res.sendStatus(200);
   const eventKey = String(event.idempotencyKey || event.smsId || crypto.createHash('sha256').update(raw).digest('hex'));
@@ -452,8 +452,13 @@ app.post('/webhooks/textbee', express.raw({ type: 'application/json', limit: '10
         io.to('admins').emit('inbound-review');
       }
     } else if (event.smsBatchId) {
+      const reportedStatus = String(event.status || '').toLowerCase();
       const status = eventType === 'MESSAGE_DELIVERED' ? 'delivered' :
-        eventType === 'MESSAGE_FAILED' ? 'failed' : 'sent';
+        eventType === 'MESSAGE_FAILED' ? 'failed' :
+        eventType === 'UNKNOWN_STATE' ? 'unknown' :
+        eventType === 'SMS_STATUS_UPDATED'
+          ? (['accepted','sent','delivered','failed','unknown'].includes(reportedStatus) ? reportedStatus : 'unknown')
+          : 'sent';
       const affected = (await (db.prepare(`SELECT * FROM messages
         WHERE provider_id=? AND direction='out' AND status NOT IN ('delivered','failed')`).all(String(event.smsBatchId))));
       if (status === 'failed') {

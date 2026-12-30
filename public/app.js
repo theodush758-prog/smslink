@@ -513,6 +513,7 @@ $('#emptyAddContactBtn').addEventListener('click', () => openContactForm());
 async function openChat(id) {
   activeContact = contacts.find(contact => contact.id === id);
   if (!activeContact) return;
+  const selectedContact = activeContact;
   $('#emptyChat').classList.add('hidden');
   $('#chatPane').classList.remove('hidden');
   $('.workspace').classList.add('chat-open');
@@ -521,9 +522,16 @@ async function openChat(id) {
   $('#chatReplyStatus').textContent = '';
   $('#chatReplyStatus').classList.add('hidden');
   $('#chatAvatar').textContent = initials(activeContact.name);
+  $('#messages').innerHTML = '<div class="conversation-loading" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>Loading conversation…</div>';
   renderContacts();
-  await loadMessages();
-  await loadContacts();
+  try {
+    await loadMessages();
+    await loadContacts();
+  } catch (error) {
+    if (activeContact?.id === selectedContact.id) {
+      $('#messages').innerHTML = `<p class="conversation-load-error" role="alert">${esc(error.message)} Tap a contact to try again.</p>`;
+    }
+  }
 }
 
 $('#backToContacts').addEventListener('click', () => $('.workspace').classList.remove('chat-open'));
@@ -564,14 +572,16 @@ async function handleIncomingMessage(event) {
 
 async function loadMessages() {
   if (!activeContact) return;
-  const list = await api(`/api/messages/${activeContact.id}`);
+  const selectedContact = activeContact;
+  const list = await api(`/api/messages/${selectedContact.id}`);
+  if (activeContact?.id !== selectedContact.id) return;
   $('#messages').innerHTML = list.map(message => {
     const outgoing = message.direction === 'out';
     return `
       <article class="message-item ${outgoing ? 'message-out' : 'message-in'}">
         <time class="message-timestamp">${formatChatTimestamp(message.created_at)}</time>
         <div class="message-row ${outgoing ? 'message-row-out' : 'message-row-in'}">
-          ${outgoing ? '' : `<span class="message-avatar" aria-hidden="true">${esc(initials(activeContact.name))}</span>`}
+          ${outgoing ? '' : `<span class="message-avatar" aria-hidden="true">${esc(initials(selectedContact.name))}</span>`}
           <div class="bubble ${outgoing ? 'out' : 'in'}" data-message-id="${message.id}" data-status="${esc(message.status)}" data-body="${esc(message.body)}">
             <span class="message-body">${esc(message.body)}</span>
             ${message.last_error ? `<span class="message-error">${esc(message.last_error)}</span>` : ''}

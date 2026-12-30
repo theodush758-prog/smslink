@@ -493,6 +493,9 @@ input,textarea,select{border-color:#dce5df;border-radius:11px;transition:border-
 .message-item .message-status{display:inline-flex;align-items:center;gap:4px;padding:1px 5px;border-radius:8px;background:#ffffff20;color:#f4f5ff;font-size:10px;line-height:1.35}
 .message-item .message-status-icon{font-size:10px;letter-spacing:-1px}
 .message-item .message-status-label{font-size:10px;font-weight:700}
+.conversation-loading,.conversation-load-error{display:flex;align-items:center;justify-content:center;gap:8px;min-height:100%;margin:0;color:#667970;font-size:13px;text-align:center}
+.conversation-loading .spinner{width:16px;height:16px;margin:0;border-width:2px;color:#08764f}
+.conversation-load-error{display:block;min-height:0;margin:24px auto;color:#a23e34}
 .dashboard-page{grid-template-columns:220px minmax(0,1fr)}
 .topbar{height:90px}
 .brand .logo{width:64px;height:60px}
